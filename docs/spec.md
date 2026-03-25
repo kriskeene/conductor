@@ -54,5 +54,11 @@ ruby scripts/validate_conductor.rb
 
 The validator checks internal consistency, including required keys, referenced persona files, workflow agent IDs, and routing targets.
 
+Schema reference:
+
+```bash
+cat schema/conductor.schema.json
+```
+
 ## Future Direction
 This spec is intentionally small and portable. A future runner can consume `conductor.yaml`, but the file remains useful even without one because it keeps the repository coherent and copyable.

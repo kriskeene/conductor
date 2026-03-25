@@ -1,8 +1,8 @@
 # Conductor
 
-## Multi-Agent Orchestration
-Conductor is a Codex-oriented orchestration starter kit, reference implementation, and reusable scaffold for adding conductor-style multi-agent workflows to either a new repository or an existing one.
+Codex-oriented multi-agent orchestration starter kit, reference implementation, and reusable scaffold for conductor-style workflows.
 
+## Multi-Agent Orchestration
 The main orchestration file is [conductor.yaml](conductor.yaml), and each agent persona lives under [.conductor/agents](.conductor/agents).
 
 The default flow is:
@@ -59,8 +59,17 @@ Use the files under [.conductor/agents](.conductor/agents) as the source of trut
 - [.conductor/skills](.conductor/skills): reusable checklists and operating notes
 - [.conductor/architecture](.conductor/architecture): architecture notes and decision guides
 - [docs/spec.md](docs/spec.md): contract and validation details
+- [docs/schema.md](docs/schema.md): schema overview
+- [docs/repo-name-check.md](docs/repo-name-check.md): repository naming assessment
+- [docs/first-issues.md](docs/first-issues.md): suggested future improvements
+- [docs/adoption-guide.md](docs/adoption-guide.md): how to introduce Conductor into an existing repository
 - [examples](examples): worked adoption and task-flow examples
+- [CHANGELOG.md](CHANGELOG.md): release history and versioning policy
+- [CONTRIBUTING.md](CONTRIBUTING.md): contribution workflow and expectations
+- [schema/conductor.schema.json](schema/conductor.schema.json): machine-readable contract schema
+- [scripts/check_links.rb](scripts/check_links.rb): Markdown link validator
 - [scripts/validate_conductor.rb](scripts/validate_conductor.rb): internal consistency validator
+- [.github/workflows/validate.yml](.github/workflows/validate.yml): CI for validation checks
 
 ### Usage Notes
 - Start with `conductor` for any new task.
@@ -71,6 +80,7 @@ Use the files under [.conductor/agents](.conductor/agents) as the source of trut
 - Keep the repository workspace-agnostic: use relative paths, avoid user-specific filesystem references, and do not assume a fixed local directory layout.
 - This repository is Codex-specific today, but its file layout is intended to be adaptable later.
 - Validate changes with `ruby scripts/validate_conductor.rb`.
+- Check documentation links with `ruby scripts/check_links.rb`.
 
 ### Recommended Lifecycles
 Use these as defaults rather than forcing every task through the full pipeline.
@@ -130,7 +140,7 @@ See [skills-vs-mcp.md](.conductor/architecture/skills-vs-mcp.md) for the detaile
 4. Use `conductor` as the entry point for new tasks.
 
 ### Adding To An Existing Repository
-1. Copy `conductor.yaml`, `.conductor/`, `docs/spec.md`, `scripts/validate_conductor.rb`, and any wanted `examples/` files into the existing repository.
+1. Copy `conductor.yaml`, `.conductor/`, `docs/`, `schema/`, `scripts/`, and any wanted `examples/` files into the existing repository.
 2. Keep the host repository’s build and test commands in place; only adapt orchestration docs and personas.
 3. Add project-specific workflows or skills instead of overloading `AGENTS.md`.
 4. Validate the new layout and update the host repository README with the chosen usage pattern.
@@ -148,7 +158,10 @@ Likely outputs:
 - AGENTS guidance if contributor behavior changed
 
 Full walkthrough:
+- [task-flow-architecture-spike.md](examples/task-flow-architecture-spike.md)
+- [task-flow-feature.md](examples/task-flow-feature.md)
 - [task-flow-bugfix.md](examples/task-flow-bugfix.md)
+- [task-flow-refactor.md](examples/task-flow-refactor.md)
 - [task-flow-release-checklist.md](examples/task-flow-release-checklist.md)
 
 ## Portability
@@ -158,3 +171,6 @@ This repository is intended to be safe to clone and use on any machine. Keep con
 - Do not hardcode local paths like `/Users/<name>/...` or machine-specific mount points.
 - Avoid examples that depend on one editor, shell profile, or workstation layout.
 - Prefer descriptive placeholders when an absolute path is unavoidable in an example.
+
+## Contributing
+See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution rules, required checks, and versioning expectations.

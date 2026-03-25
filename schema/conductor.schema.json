@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/conductor.schema.json",
+  "title": "Conductor Schema",
+  "type": "object",
+  "required": [
+    "version",
+    "orchestration",
+    "agents",
+    "workflows",
+    "routing_rules",
+    "coordination_rules"
+  ],
+  "properties": {
+    "version": {
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "orchestration": {
+      "type": "object",
+      "required": [
+        "name",
+        "purpose",
+        "description",
+        "execution_mode",
+        "default_entry_agent",
+        "runtime_status"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "purpose": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "execution_mode": {
+          "type": "string"
+        },
+        "default_entry_agent": {
+          "type": "string"
+        },
+        "runtime_status": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "agents": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "model",
+          "fallback_model",
+          "reasoning_effort",
+          "persona_file"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "fallback_model": {
+            "type": "string"
+          },
+          "reasoning_effort": {
+            "type": "string"
+          },
+          "persona_file": {
+            "type": "string"
+          },
+          "delegates_to": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "model_policy": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "workflows": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "routing_rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "when",
+          "send_to"
+        ],
+        "properties": {
+          "when": {
+            "type": "string"
+          },
+          "send_to": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "coordination_rules": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": true
+}
