@@ -1,0 +1,35 @@
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor settings
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.venv/
+venv/
+
+# Ruby
+.bundle/
+vendor/bundle/
+
+# Logs and temp files
+*.log
+tmp/
+temp/
+
+# Local environment files
+.env
+.env.*
+
+# Build artifacts
+dist/
+build/
+coverage/

@@ -1,0 +1,144 @@
+version: 1
+
+orchestration:
+  name: conductor
+  purpose: >
+    Canonical registry for the repository's orchestration contract. This file is
+    the machine-readable source of truth for agents, workflows, routing, and
+    model policy.
+  description: >
+    Multi-agent software delivery workflow for planning, design,
+    implementation, review, validation, and documentation.
+  execution_mode: sequential_with_targeted_parallelism
+  default_entry_agent: conductor
+  runtime_status: config_first
+
+agents:
+  - id: conductor
+    type: agent
+    model: gpt-5.4
+    fallback_model: gpt-5.4-mini
+    reasoning_effort: high
+    persona_file: .conductor/agents/conductor.md
+    delegates_to:
+      - planner
+      - researcher
+      - designer
+      - coder
+      - reviewer
+      - tester
+      - linter
+      - integrator
+      - documenter
+
+  - id: planner
+    type: subagent
+    model: gpt-5.4
+    fallback_model: gpt-5.4-mini
+    reasoning_effort: high
+    persona_file: .conductor/agents/planner.md
+
+  - id: researcher
+    type: subagent
+    model: gpt-5.4
+    fallback_model: gpt-5.4-mini
+    reasoning_effort: medium
+    persona_file: .conductor/agents/researcher.md
+
+  - id: designer
+    type: subagent
+    model: gpt-5.4
+    fallback_model: gpt-5.4-mini
+    reasoning_effort: high
+    persona_file: .conductor/agents/designer.md
+
+  - id: coder
+    type: subagent
+    model: gpt-5.3-codex
+    fallback_model: gpt-5.2-codex
+    reasoning_effort: high
+    persona_file: .conductor/agents/coder.md
+
+  - id: reviewer
+    type: subagent
+    model: gpt-5.3-codex
+    fallback_model: gpt-5.2-codex
+    reasoning_effort: high
+    persona_file: .conductor/agents/reviewer.md
+
+  - id: tester
+    type: subagent
+    model: gpt-5.3-codex
+    fallback_model: gpt-5.2-codex
+    reasoning_effort: medium
+    persona_file: .conductor/agents/tester.md
+
+  - id: linter
+    type: subagent
+    model: gpt-5.4-mini
+    fallback_model: gpt-5.4
+    reasoning_effort: low
+    persona_file: .conductor/agents/linter.md
+
+  - id: integrator
+    type: subagent
+    model: gpt-5.3-codex
+    fallback_model: gpt-5.2-codex
+    reasoning_effort: high
+    persona_file: .conductor/agents/integrator.md
+
+  - id: documenter
+    type: subagent
+    model: gpt-5.4-mini
+    fallback_model: gpt-5.4
+    reasoning_effort: low
+    persona_file: .conductor/agents/documenter.md
+
+model_policy:
+  primary_rule: keep planning and design on GPT-5.4, keep code-writing and code-review on Codex-family models, and use mini models for low-risk support roles
+  fallback_rule: prefer same-family alternatives first; when a role already runs on a mini model, fall back to the smallest practical same-family substitute available
+  examples:
+    - gpt-5.4 -> gpt-5.4-mini
+    - gpt-5.3-codex -> gpt-5.2-codex
+    - gpt-5.4-mini -> gpt-5.4
+
+workflows:
+  default:
+    - conductor
+    - planner
+    - researcher
+    - designer
+    - coder
+    - tester
+    - linter
+    - reviewer
+    - integrator
+    - documenter
+    - conductor
+
+routing_rules:
+  - when: "request is ambiguous or large"
+    send_to: planner
+  - when: "repository context is missing"
+    send_to: researcher
+  - when: "interfaces or architecture must be decided"
+    send_to: designer
+  - when: "approved implementation work is ready"
+    send_to: coder
+  - when: "behavior changes require validation"
+    send_to: tester
+  - when: "style or static analysis is needed"
+    send_to: linter
+  - when: "diff is ready for quality review"
+    send_to: reviewer
+  - when: "parallel outputs must be reconciled"
+    send_to: integrator
+  - when: "docs or usage guidance changed"
+    send_to: documenter
+
+coordination_rules:
+  - Keep `conductor` as the single owner of task sequencing and final decisions.
+  - Run `tester` and `linter` in parallel when implementation is stable.
+  - Use `reviewer` after tests and linting results are available.
+  - Use `integrator` only when multiple subagent outputs need reconciliation.
+  - Involve `documenter` whenever commands, workflows, or public behavior change.
