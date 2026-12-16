@@ -24,4 +24,4 @@ Recommended subtitle:
 ## Practical Rule
 Whenever the repository is presented publicly, use:
 - Name: `Conductor`
-- Description: `Codex-oriented multi-agent orchestration starter kit, reference implementation, and reusable scaffold for conductor-style workflows.`
+- Description: `A configuration-first toolkit for planning and validating specialist workflows in Codex.`

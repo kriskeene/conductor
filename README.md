@@ -1,176 +1,74 @@
 # Conductor
 
-Codex-oriented multi-agent orchestration starter kit, reference implementation, and reusable scaffold for conductor-style workflows.
+Conductor is a configuration-first toolkit for dividing software changes among a coordinator and nine specialist roles. It records who owns each step, which model to select and what evidence to bring back for review.
 
-## Multi-Agent Orchestration
-The main orchestration file is [conductor.yaml](conductor.yaml), and each agent persona lives under [.conductor/agents](.conductor/agents).
+[conductor.yaml](conductor.yaml) defines the roles, model choices, handoffs and default workflow. The [personas](.conductor/agents) describe what each role returns. You can validate the contract and print its routes locally without a Codex account.
 
-The default flow is:
-`conductor -> planner -> researcher -> designer -> coder -> tester -> linter -> reviewer -> integrator -> documenter -> conductor`
+**Execution boundary.** `runtime_status: config_first` means a person or a separate tool applies these instructions. The scripts don't start agents, call models, detect availability, retry work or enforce approvals.
 
-### Agent Roles
-- `conductor`: owns sequencing, delegation, and final synthesis
-- `planner`: turns requests into staged execution plans
-- `researcher`: gathers repository context and constraints
-- `designer`: defines interfaces, boundaries, and technical approach
-- `coder`: implements approved changes
-- `tester`: creates or updates automated tests
-- `linter`: handles formatting, lint, and static-quality checks
-- `reviewer`: reviews diffs for bugs, regressions, and risks
-- `integrator`: reconciles multi-agent outputs into one coherent change
-- `documenter`: updates README, guides, and contributor-facing docs
+## Inspect the policy
 
-### Model Policy
-- `gpt-5.4`: `conductor`, `planner`, `researcher`, `designer`
-- `gpt-5.3-codex`: `coder`, `tester`, `reviewer`, `integrator`
-- `gpt-5.4-mini`: `linter`, `documenter`
+Use Ruby 3.4 with RubyGems and its bundled Minitest. Install the schema validator once, then run these commands from the repository root.
 
-This split keeps higher-reasoning agents on GPT-5.4, routes code-writing and code-review work to Codex, and uses lower-cost models for mostly mechanical support roles.
+```sh
+gem install json_schemer -v 2.5.0 --no-document
+ruby scripts/validate_conductor.rb --routes
+ruby tests/validate_conductor_test.rb
+ruby scripts/check_links.rb
+```
 
-### Model Fallback Policy
-- Prefer same-family alternatives first.
-- If the primary model is unavailable, use the smallest practical substitute that preserves the role intent.
-- Keep code-writing and code-review roles on Codex-family models when possible.
-- Keep support roles on mini models when available to conserve tokens.
+The first Ruby command validates the JSON Schema, YAML and repository references before printing the table below. Omit `--routes` for a short status. The tests compare the table against this README and exercise invalid configurations. The [CI workflow](.github/workflows/validate.yml) runs the same checks. See the [v2 migration notes](docs/spec.md) for changes to the agent fields.
 
-Current fallbacks:
-- `gpt-5.4 -> gpt-5.4-mini`
-- `gpt-5.3-codex -> gpt-5.2-codex`
-- `gpt-5.4-mini -> gpt-5.4`
+## Model routing
 
-## How To Use This Repo
-Use [conductor.yaml](conductor.yaml) as the top-level orchestration definition. It is the repository's canonical contract: the single machine-readable registry for agents, model assignments, workflow definitions, routing rules, and coordination policy.
+| Profile | Roles | Primary | Manual fallback | Effort |
+| --- | --- | --- | --- | --- |
+| critical | conductor, designer, reviewer, integrator | gpt-6.3-astra | gpt-6.2-astra | high |
+| standard | planner, researcher, coder, tester | gpt-6.2-sol | gpt-6.3-astra | medium |
+| focused | linter, documenter | gpt-6-luna | gpt-6.2-sol | high |
 
-Use the files under [.conductor/agents](.conductor/agents) as the source of truth for each agent’s persona, responsibilities, and expected output format.
+The critical roles resolve design tradeoffs, review risk or reconcile work across components. Sol handles bounded planning, implementation and testing. Luna handles mechanical checks and edits to known facts. Hand a design question found during a documentation edit back to the designer.
 
-### File Layout
-- [conductor.yaml](conductor.yaml): orchestration config
-- [.conductor/agents/conductor.md](.conductor/agents/conductor.md): orchestrator persona
-- [.conductor/agents/planner.md](.conductor/agents/planner.md): planning persona
-- [.conductor/agents/researcher.md](.conductor/agents/researcher.md): repository-context persona
-- [.conductor/agents/designer.md](.conductor/agents/designer.md): architecture persona
-- [.conductor/agents/coder.md](.conductor/agents/coder.md): implementation persona
-- [.conductor/agents/tester.md](.conductor/agents/tester.md): automated-testing persona
-- [.conductor/agents/linter.md](.conductor/agents/linter.md): lint and formatting persona
-- [.conductor/agents/reviewer.md](.conductor/agents/reviewer.md): code-review persona
-- [.conductor/agents/integrator.md](.conductor/agents/integrator.md): integration persona
-- [.conductor/agents/documenter.md](.conductor/agents/documenter.md): documentation persona
-- [.conductor/workflows](.conductor/workflows): reusable lifecycle playbooks
-- [.conductor/skills](.conductor/skills): reusable checklists and operating notes
-- [.conductor/architecture](.conductor/architecture): architecture notes and decision guides
-- [docs/spec.md](docs/spec.md): contract and validation details
-- [docs/schema.md](docs/schema.md): schema overview
-- [docs/repo-name-check.md](docs/repo-name-check.md): repository naming assessment
-- [docs/first-issues.md](docs/first-issues.md): suggested future improvements
-- [docs/adoption-guide.md](docs/adoption-guide.md): how to introduce Conductor into an existing repository
-- [examples](examples): worked adoption and task-flow examples
-- [CHANGELOG.md](CHANGELOG.md): release history and versioning policy
-- [CONTRIBUTING.md](CONTRIBUTING.md): contribution workflow and expectations
-- [schema/conductor.schema.json](schema/conductor.schema.json): machine-readable contract schema
-- [scripts/check_links.rb](scripts/check_links.rb): Markdown link validator
-- [scripts/validate_conductor.rb](scripts/validate_conductor.rb): internal consistency validator
-- [.github/workflows/validate.yml](.github/workflows/validate.yml): CI for validation checks
+These are project choices based on OpenAI's [model guide](https://learn.chatgpt.com/docs/models) and [subagent guide](https://learn.chatgpt.com/docs/agent-configuration/subagents), reviewed December 16, 2026. Availability varies by account, workspace and client.
 
-### Usage Notes
-- Start with `conductor` for any new task.
-- Use `planner` and `researcher` first when requirements or repository context are unclear.
-- Route any code-writing or code-review work to the Codex-backed agents.
-- Keep `linter` and `documenter` on lower-cost models unless the task becomes unusually complex.
-- Update both `conductor.yaml` and the relevant persona file when adding or changing an agent.
-- Keep the repository workspace-agnostic: use relative paths, avoid user-specific filesystem references, and do not assume a fixed local directory layout.
-- This repository is Codex-specific today, but its file layout is intended to be adaptable later.
-- Validate changes with `ruby scripts/validate_conductor.rb`.
-- Check documentation links with `ruby scripts/check_links.rb`.
+**Before starting a role**, check the model and effort in the target Codex client, for example with `/model` in the CLI. If the primary is confirmed unavailable, an operator may select the listed fallback once at the same effort. Confirm access, task fit and cost first. Stop if either the reason or the alternative is unclear. Never follow another row's fallback. The [selection rules](docs/spec.md) cover denials, partial work and handoffs.
 
-### Recommended Lifecycles
-Use these as defaults rather than forcing every task through the full pipeline.
+## Follow a change
 
-- New feature:
-  `conductor -> planner -> researcher -> designer -> coder -> tester -> linter -> reviewer -> integrator -> documenter -> conductor`
-- Bug fix:
-  `conductor -> researcher -> planner -> coder -> tester -> linter -> reviewer -> conductor`
-- Refactor with behavior parity:
-  `conductor -> researcher -> designer -> coder -> tester -> reviewer -> integrator -> conductor`
-- Documentation-only update:
-  `conductor -> researcher -> documenter -> reviewer -> conductor`
-- Lint or formatting cleanup:
-  `conductor -> researcher -> linter -> reviewer -> conductor`
-- Test-only improvement:
-  `conductor -> researcher -> tester -> reviewer -> conductor`
-- Multi-branch or multi-agent merge:
-  `conductor -> planner -> coder -> tester -> reviewer -> integrator -> documenter -> conductor`
-- Architecture spike or feasibility study:
-  `conductor -> planner -> researcher -> designer -> documenter -> conductor`
+For a [bug fix](.conductor/workflows/bugfix.md), the conductor asks the researcher to identify the failure path. The planner proposes the smallest fix. The coder implements it, then the tester supplies a regression case and the linter reports static checks. The reviewer checks the diff against that evidence. The conductor records remaining risks and returns the result.
 
-Choose the smallest lifecycle that still gives adequate planning, validation, and review for the change.
+For example, suppose the reviewer is about to start and the workspace lacks the primary Astra model. Check whether the alternate Astra model supports high effort. If it does, record the substitution and the reason. Otherwise leave the review pending. A successful lint pass cannot close the review.
 
-### Workflow Playbooks
-- [feature.md](.conductor/workflows/feature.md): new capability workflow
-- [bugfix.md](.conductor/workflows/bugfix.md): defect investigation and repair
-- [refactor.md](.conductor/workflows/refactor.md): structure improvements with behavior parity
-- [docs.md](.conductor/workflows/docs.md): documentation-only changes
-- [review.md](.conductor/workflows/review.md): review-focused validation pass
+The full default sequence is
 
-### Reusable Skills
-- [bug-triage.md](.conductor/skills/bug-triage.md): defect intake checklist
-- [integration-decision.md](.conductor/skills/integration-decision.md): when to add skills, workflows, or MCP-style integrations
-- [review-checklist.md](.conductor/skills/review-checklist.md): code and design review checklist
-- [release-checklist.md](.conductor/skills/release-checklist.md): publish/share readiness checklist
-- [test-strategy.md](.conductor/skills/test-strategy.md): testing scope checklist
-- [portability-check.md](.conductor/skills/portability-check.md): public repo portability checklist
+`conductor → planner → researcher → designer → coder → tester → linter → reviewer → integrator → documenter → conductor`
 
-## Skills And MCP
-This repository currently uses the term `skill` to mean lightweight, knowledge-oriented Markdown guidance. Skills here are for context enrichment, checklists, best practices, and reusable operating notes.
+The [conductor](.conductor/agents/conductor.md) selects the smallest useful workflow. Once changes are stable, testing and linting may overlap if they won't write to the same files. Review follows both results. Use the integrator only when outputs need reconciliation.
 
-MCP is treated as a separate category: deterministic tool execution and external integration. That means this repository should not add MCP-related structure just to store instructions or reusable knowledge. A future MCP addition would only be justified if there is a real need for stable tool execution against external systems or services.
+| Handoff | Expected evidence |
+| --- | --- |
+| [Planner](.conductor/agents/planner.md) and [researcher](.conductor/agents/researcher.md) | Ordered steps, dependencies, file references and open questions |
+| [Designer](.conductor/agents/designer.md) | Interfaces, tradeoffs and constraints |
+| [Coder](.conductor/agents/coder.md) | Scoped diff and implementation notes |
+| [Tester](.conductor/agents/tester.md) and [linter](.conductor/agents/linter.md) | Results, coverage gaps and outstanding failures |
+| [Reviewer](.conductor/agents/reviewer.md) | Findings by severity and residual risks |
+| [Integrator](.conductor/agents/integrator.md) | Resolved conflicts and verification of the combined change |
+| [Documenter](.conductor/agents/documenter.md) | Updated usage guidance and remaining gaps |
 
-Use this decision rule:
-- If the problem is information delivery, add a skill or workflow.
-- If the problem is tool execution, evaluate MCP or another explicit integration layer.
+Other playbooks cover [features](.conductor/workflows/feature.md), [refactors](.conductor/workflows/refactor.md), [documentation](.conductor/workflows/docs.md) and [review](.conductor/workflows/review.md). The [worked examples](examples/README.md) show how to shorten the sequence.
 
-See [skills-vs-mcp.md](.conductor/architecture/skills-vs-mcp.md) for the detailed rationale.
+## Use with Codex
 
-## Worked Examples
-[examples/README.md](examples/README.md) contains concrete examples of how to apply this repository.
+Local Codex clients can delegate to subagents. Project-specific agents use `.codex/agents/*.toml` with `name`, `description` and `developer_instructions`. The optional `model` and `model_reasoning_effort` fields set their model preferences. Subagents inherit parent permissions. The [official configuration guide](https://learn.chatgpt.com/docs/agent-configuration/subagents) describes precedence and limits.
 
-### Starting A New Repository
-1. Copy `conductor.yaml`, `.conductor/`, `README.md`, `AGENTS.md`, `docs/`, `scripts/`, and `examples/` into the new repository.
-2. Adjust agent personas, workflows, and skills to match the new project.
-3. Validate with `ruby scripts/validate_conductor.rb`.
-4. Use `conductor` as the entry point for new tasks.
+This repository supplies Markdown personas and a project-specific YAML contract. Codex does not automatically register them as native agents. To use a persona manually, select the model and effort yourself and give Codex a bounded task like this one.
 
-### Adding To An Existing Repository
-1. Copy `conductor.yaml`, `.conductor/`, `docs/`, `schema/`, `scripts/`, and any wanted `examples/` files into the existing repository.
-2. Keep the host repository’s build and test commands in place; only adapt orchestration docs and personas.
-3. Add project-specific workflows or skills instead of overloading `AGENTS.md`.
-4. Validate the new layout and update the host repository README with the chosen usage pattern.
+> Read `.conductor/agents/reviewer.md` and `.conductor/skills/review-checklist.md`. Review the current diff without editing files. Report findings in severity order with file references, missing tests and residual risk.
 
-### Example Task Flow
-Task:
-`Add a new release checklist and make it part of contributor documentation.`
+A TOML exporter, a live model check and a workflow runner are possible extensions. None ships here.
 
-Recommended lifecycle:
-`conductor -> planner -> researcher -> documenter -> reviewer -> conductor`
+## Adapt the toolkit
 
-Likely outputs:
-- a new or updated checklist in `.conductor/skills/`
-- README updates linking the checklist
-- AGENTS guidance if contributor behavior changed
+Use the [adoption guide](docs/adoption-guide.md) to integrate the files with an existing build. Read the [schema guide](docs/schema.md) before changing the [JSON Schema](schema/conductor.schema.json). The [skills directory](.conductor/skills) holds Markdown checklists. See [skills and MCP](.conductor/architecture/skills-vs-mcp.md) for the integration boundary.
 
-Full walkthrough:
-- [task-flow-architecture-spike.md](examples/task-flow-architecture-spike.md)
-- [task-flow-feature.md](examples/task-flow-feature.md)
-- [task-flow-bugfix.md](examples/task-flow-bugfix.md)
-- [task-flow-refactor.md](examples/task-flow-refactor.md)
-- [task-flow-release-checklist.md](examples/task-flow-release-checklist.md)
-
-## Portability
-This repository is intended to be safe to clone and use on any machine. Keep configuration and documentation portable.
-
-- Use relative paths such as `.conductor/agents` or `conductor.yaml`.
-- Do not hardcode local paths like `/Users/<name>/...` or machine-specific mount points.
-- Avoid examples that depend on one editor, shell profile, or workstation layout.
-- Prefer descriptive placeholders when an absolute path is unavoidable in an example.
-
-## Contributing
-See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution rules, required checks, and versioning expectations.
+[Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Possible extensions](docs/first-issues.md)

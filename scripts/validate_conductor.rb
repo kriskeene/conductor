@@ -1,89 +1,125 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+require "json"
 require "pathname"
 require "yaml"
 
-ROOT = Pathname(__dir__).parent
-CONFIG_PATH = ROOT.join("conductor.yaml")
-
-def fail!(message)
-  warn("ERROR: #{message}")
-  exit(1)
+begin
+  gem "json_schemer", "= 2.5.0"
+  require "json_schemer"
+rescue LoadError
+  abort "Install the schema validator with gem install json_schemer -v 2.5.0"
 end
 
-def require_hash!(value, label)
-  fail!("#{label} must be a mapping") unless value.is_a?(Hash)
-end
+module Conductor
+  ROOT = Pathname(__dir__).parent.realpath
+  SCHEMA_PATH = ROOT.join("schema/conductor.schema.json")
 
-def require_array!(value, label)
-  fail!("#{label} must be a list") unless value.is_a?(Array)
-end
+  module_function
 
-fail!("conductor.yaml not found") unless CONFIG_PATH.exist?
+  def load_config(source)
+    # safe_load alone would ignore extra documents and overwrite duplicate keys.
+    stream = YAML.parse_stream(source)
+    raise ArgumentError, "expected one YAML document" unless stream.children.one?
 
-data = YAML.safe_load(CONFIG_PATH.read, permitted_classes: [], aliases: false)
-require_hash!(data, "conductor.yaml")
+    stream.each do |node|
+      raise ArgumentError, "explicit YAML tags are unsupported" if node.respond_to?(:tag) && node.tag
+      next unless node.is_a?(Psych::Nodes::Mapping)
 
-%w[version orchestration agents workflows routing_rules coordination_rules].each do |key|
-  fail!("missing top-level key: #{key}") unless data.key?(key)
-end
+      keys = {}
+      node.children.each_slice(2) do |key, _|
+        unless key.is_a?(Psych::Nodes::Scalar) && key.value != "<<"
+          raise ArgumentError, "expected a scalar key, without YAML merges"
+        end
+        raise ArgumentError, "duplicate key #{key.value} at line #{key.start_line + 1}" if keys[key.value]
 
-orchestration = data["orchestration"]
-require_hash!(orchestration, "orchestration")
-%w[name purpose default_entry_agent runtime_status].each do |key|
-  value = orchestration[key]
-  fail!("missing orchestration.#{key}") if value.nil? || value.to_s.strip.empty?
-end
-
-agents = data["agents"]
-require_array!(agents, "agents")
-agent_ids = agents.map { |agent| agent["id"] }
-fail!("agents contains duplicate ids") unless agent_ids.uniq.length == agent_ids.length
-
-agents.each_with_index do |agent, index|
-  require_hash!(agent, "agents[#{index}]")
-  %w[id type model fallback_model reasoning_effort persona_file].each do |key|
-    value = agent[key]
-    fail!("agent missing required key: #{key}") if value.nil? || value.to_s.strip.empty?
+        keys[key.value] = true
+      end
+    end
+    YAML.safe_load(source, permitted_classes: [], aliases: false)
+  rescue Psych::Exception => e
+    raise ArgumentError, "invalid YAML: #{e.message}"
   end
 
-  persona_path = ROOT.join(agent["persona_file"])
-  fail!("missing persona file: #{agent['persona_file']}") unless persona_path.exist?
+  def schema
+    @schema ||= begin
+      definition = JSON.parse(SCHEMA_PATH.read)
+      raise ArgumentError, "invalid JSON Schema" unless JSONSchemer.valid_schema?(definition)
 
-  delegates = agent["delegates_to"] || []
-  require_array!(delegates, "delegates_to for #{agent['id']}") unless delegates.is_a?(Array)
-  delegates.each do |delegate|
-    fail!("agent #{agent['id']} delegates to unknown agent: #{delegate}") unless agent_ids.include?(delegate)
+      JSONSchemer.schema(definition)
+    end
+  end
+
+  def validate!(data, root: ROOT)
+    error = schema.validate(data).first
+    raise ArgumentError, "schema #{error['data_pointer']}: #{error['error']}" if error
+
+    profiles = data.fetch("model_policy").fetch("profiles")
+    profiles.each do |name, profile|
+      if profile["model"] == profile["fallback_model"]
+        raise ArgumentError, "#{name} fallback must differ from the primary"
+      end
+    end
+
+    agents = data.fetch("agents")
+    ids = agents.map { |agent| agent.fetch("id") }
+    raise ArgumentError, "duplicate agent IDs" unless ids.uniq == ids
+
+    entry = data.fetch("orchestration").fetch("default_entry_agent")
+    owner = agents.find { |agent| agent["id"] == entry }
+    raise ArgumentError, "missing entry agent #{entry}" unless owner
+
+    specialists = ids - [entry]
+    unless owner.fetch("delegates_to").sort == specialists.sort
+      raise ArgumentError, "#{entry} must delegate to exactly the registered specialists"
+    end
+
+    agents.each do |agent|
+      id = agent.fetch("id")
+      raise ArgumentError, "unknown profile for #{id}" unless profiles.key?(agent["profile"])
+
+      path = root.join(".conductor/agents/#{id}.md")
+      unless path == root.join(agent["persona_file"]) && path.file? && path.realpath == path
+        raise ArgumentError, "expected a regular persona file at .conductor/agents/#{id}.md"
+      end
+    end
+
+    data.fetch("workflows").each do |name, steps|
+      unless steps.first == entry && steps.last == entry
+        raise ArgumentError, "workflow #{name} must start and finish with #{entry}"
+      end
+      unknown = steps[1...-1] - specialists
+      raise ArgumentError, "invalid specialists in #{name}: #{unknown.join(', ')}" unless unknown.empty?
+    end
+
+    targets = data.fetch("routing_rules").map { |rule| rule.fetch("send_to") }
+    unless targets.uniq.sort == specialists.sort
+      raise ArgumentError, "routing rules must cover exactly the registered specialists"
+    end
+  end
+
+  def route_table(data)
+    groups = data.fetch("agents").group_by { |agent| agent.fetch("profile") }
+    rows = ["| Profile | Roles | Primary | Manual fallback | Effort |", "| --- | --- | --- | --- | --- |"]
+    data.fetch("model_policy").fetch("profiles").each do |name, profile|
+      roles = groups.fetch(name, []).map { |agent| agent.fetch("id") }
+      cells = [name, roles.join(", "), *profile.values_at("model", "fallback_model", "reasoning_effort")]
+      rows << "| #{cells.join(' | ')} |"
+    end
+    rows.join("\n")
   end
 end
 
-default_entry = orchestration["default_entry_agent"]
-fail!("default_entry_agent references unknown agent: #{default_entry}") unless agent_ids.include?(default_entry)
+if __FILE__ == $PROGRAM_NAME
+  abort "Usage: ruby scripts/validate_conductor.rb [--routes]" unless ARGV.empty? || ARGV == ["--routes"]
 
-workflows = data["workflows"]
-require_hash!(workflows, "workflows")
-workflows.each do |name, steps|
-  require_array!(steps, "workflow #{name}")
-  fail!("workflow #{name} has no steps") if steps.empty?
-  steps.each do |step|
-    fail!("workflow #{name} references unknown agent: #{step}") unless agent_ids.include?(step)
+  begin
+    data = Conductor.load_config(Conductor::ROOT.join("conductor.yaml").read)
+    Conductor.validate!(data)
+    puts(ARGV.empty? ? "OK: schema and repository references are valid" : Conductor.route_table(data))
+  rescue ArgumentError, JSON::ParserError, SystemCallError, JSONSchemer::UnknownRef,
+         JSONSchemer::InvalidRefPointer, JSONSchemer::InvalidRefResolution => e
+    abort "ERROR: #{e.message}"
   end
 end
-
-routing_rules = data["routing_rules"]
-require_array!(routing_rules, "routing_rules")
-routing_rules.each_with_index do |rule, index|
-  require_hash!(rule, "routing_rules[#{index}]")
-  target = rule["send_to"]
-  fail!("routing rule missing send_to") if target.nil? || target.to_s.strip.empty?
-  fail!("routing rule references unknown agent: #{target}") unless agent_ids.include?(target)
-end
-
-coordination_rules = data["coordination_rules"]
-require_array!(coordination_rules, "coordination_rules")
-coordination_rules.each_with_index do |note, index|
-  fail!("coordination_rules[#{index}] is empty") if note.to_s.strip.empty?
-end
-
-puts("OK: conductor.yaml is internally consistent")

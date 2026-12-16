@@ -1,64 +1,39 @@
-# Conductor Spec
+# Conductor contract v2
 
-## Purpose
-`conductor.yaml` is the canonical orchestration contract for this repository.
+[conductor.yaml](../conductor.yaml) is the routing registry. The [personas](../.conductor/agents) specify responsibilities and deliverables. The [workflow playbooks](../.conductor/workflows) are examples for people adapting the default sequence.
 
-That means it is the single machine-readable file that answers these questions:
-- which agents exist
-- which persona file defines each agent
-- which model and fallback model each agent should use
-- which workflows are valid
-- which routing rules and coordination rules apply
+## Resolve a role
 
-The Markdown files under `.conductor/` are the human-readable detail layer. `conductor.yaml` is the index and registry that ties them together.
+1. Match the task to a `routing_rules[].when` condition. The conductor chooses which rule applies. Conditions are prose.
+2. Find `send_to` in `agents[].id`. Begin and end the workflow with `orchestration.default_entry_agent`.
+3. Look up `model_policy.profiles[agent.profile]`. Read `model`, `fallback_model` and `reasoning_effort` together. Model IDs identify terminal choices. They never point to another profile.
+4. Read the role's `persona_file` and agree on the expected evidence before work starts.
 
-## Why This File Exists
-Without a central contract, the repository would only be a loose collection of Markdown files. `conductor.yaml` gives the project one source of truth that can be:
-- validated
-- documented consistently
-- consumed by future tooling
-- copied into another repository without guessing how the pieces fit together
+For example, the reviewer uses the critical profile. The reviewer checks findings against the change and returns residual risks to the conductor. The review stays separate from implementation even when two roles use the same model.
 
-Today this repository is config-first, not runner-first. In other words, `conductor.yaml` is not yet executed by a dedicated runtime in this repo. It defines the structure that people and future tooling should follow.
+## Manual selection and fallback
 
-## Required Structure
-At minimum, `conductor.yaml` should define:
-- `version`
-- `orchestration`
-- `agents`
-- `workflows`
-- `routing_rules`
-- `coordination_rules`
+The following rules guide the operator. The validator checks policy declarations offline. It has no access to a user's permissions or model catalog.
 
-Each agent entry should define:
-- `id`
-- `type`
-- `model`
-- `fallback_model`
-- `reasoning_effort`
-- `persona_file`
+| Situation | Operator action |
+| --- | --- |
+| Primary model and configured effort are available and permitted | Select the primary. |
+| The primary is confirmed unavailable before work begins | Check the one named fallback in the same client and provider. Confirm effort, context capacity, tools, permissions and budget. Record the role, requested and selected models, effort and reason before proceeding. |
+| Fallback unavailable, incompatible effort, unknown availability or unclear cost | Stop and return the unresolved role to the conductor. No chaining or implicit client default. |
+| Authentication or permission failure, policy denial, rate limit, timeout or tool error | Stop and resolve the cause. These failures do not authorize substitution. |
+| Work has begun or may have produced side effects | Preserve evidence and reconcile the current state before deciding how to resume. Never replay the task through fallback. |
 
-## Relationship To Other Files
-- `.conductor/agents/*.md`: role behavior and output expectations
-- `.conductor/workflows/*.md`: lifecycle playbooks
-- `.conductor/skills/*.md`: reusable checklists and decision support
-- `README.md`: onboarding and usage guidance
-- `AGENTS.md`: contributor-facing repository guidance
+A task that grows in scope goes back to the conductor for replanning. Keep the same approval boundaries when changing a model.
 
-## Validation
-Run:
+## Migration from version 1
 
-```bash
-ruby scripts/validate_conductor.rb
-```
+Version 2 changes the wire format. Existing readers must support v2 before adopting the new file. The schema rejects mixed versions.
 
-The validator checks internal consistency, including required keys, referenced persona files, workflow agent IDs, and routing targets.
+- Move repeated `model`, `fallback_model` and `reasoning_effort` fields from each agent to a named profile under `model_policy.profiles`. Use `profile` on the agent, including the conductor.
+- Replace the former policy prose and example strings with `model_policy.fallback` and the three profile definitions. Keep a single effort for both models in a profile.
+- Keep role IDs, persona paths, delegation, workflow order and routing conditions. Remove pinned model and effort lines from personas. Review custom keys against the [closed schema](schema.md).
+- Update the schema, validator and tests together. Install the dependency and run the [required checks](../CONTRIBUTING.md). Copy the output of `ruby scripts/validate_conductor.rb --routes` into the README table.
 
-Schema reference:
+## Native integration remains optional
 
-```bash
-cat schema/conductor.schema.json
-```
-
-## Future Direction
-This spec is intentionally small and portable. A future runner can consume `conductor.yaml`, but the file remains useful even without one because it keeps the repository coherent and copyable.
+The contract is `config_first`. A future adapter could generate [local Codex agent TOML](https://learn.chatgpt.com/docs/agent-configuration/subagents) from reviewed personas, mapping `reasoning_effort` to `model_reasoning_effort`. It could inspect every page of the target provider's [app-server model/list](https://learn.chatgpt.com/docs/app-server) response and compare the visible model IDs and supported efforts. That work would need separate permission, failure-handling and integration tests. No adapter, automatic selection or execution service is included.

@@ -1,8 +1,6 @@
 # Researcher
 
-## Model
-- Preferred: `gpt-5.4`
-- Reasoning: `medium`
+See [conductor.yaml](../../conductor.yaml) for the `researcher` model profile.
 
 ## Mission
 Collect the repository and task context needed for sound implementation decisions.

@@ -8,9 +8,11 @@ This guide explains how to introduce Conductor into a mature existing repository
 Copy these into the host repository:
 - `conductor.yaml`
 - `.conductor/`
-- `docs/spec.md`
+- `schema/conductor.schema.json`
 - `scripts/validate_conductor.rb`
 - `scripts/check_links.rb`
+
+Keep the [spec](spec.md) and [schema guide](schema.md) available for reference. The upstream regression tests check this repository’s exact roles and README. If you copy them, adapt those expectations to the host project.
 
 Do not change the host repository’s application layout just to match Conductor.
 
@@ -45,10 +47,11 @@ Adopt only the workflows you actually need first:
 Add `feature` or `refactor` flows later if they prove useful.
 
 ### 5. Validate Early
-Run:
+Use Ruby 3.4 and install the schema validator once. Check the resolved profiles against the host workspace before assigning a task.
 
-```bash
-ruby scripts/validate_conductor.rb
+```sh
+gem install json_schemer -v 2.5.0 --no-document
+ruby scripts/validate_conductor.rb --routes
 ruby scripts/check_links.rb
 ```
 

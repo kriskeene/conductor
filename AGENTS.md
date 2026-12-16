@@ -1,43 +1,27 @@
 # Repository Guidelines
 
-## Project Structure & Module Organization
-This repository is currently a minimal scaffold with no committed source, test, or asset directories yet. Keep the top level clean and introduce structure deliberately as code is added.
+## Repository layout
 
-Recommended layout:
-- `src/` for application code
-- `tests/` for automated tests
-- `docs/` for design notes and contributor docs
-- `assets/` for static files such as images or fixtures
+Keep agent profiles, delegation and workflow order in `conductor.yaml`. Define responsibilities in `.conductor/agents/` and keep model IDs out of persona files. The project is a contract and validation toolkit. Describe proposed runtime behavior as future work.
 
-Prefer small, focused modules. Name files after the feature they implement, for example `src/conductor_cli.py` or `src/api/client.ts`.
+## Development checks
 
-## Build, Test, and Development Commands
-No standard build or test commands are defined in the current workspace. When tooling is added, expose a small, stable command set and document it here and in the main README.
+Use Ruby 3.4. Install `json_schemer` once with `gem install json_schemer -v 2.5.0 --no-document`. Run all three checks from the repository root.
 
-Expected examples:
-- `make test` or `npm test` to run the full test suite
-- `make lint` or `npm run lint` for static checks
-- `make dev` or `npm run dev` for local development
+```sh
+ruby scripts/validate_conductor.rb
+ruby tests/validate_conductor_test.rb
+ruby scripts/check_links.rb
+```
 
-If you add a new toolchain, also add a single entry-point command contributors can run without guessing.
+Copy the output of `ruby scripts/validate_conductor.rb --routes` into the README table after a policy change. Review `schema/conductor.schema.json`, `docs/spec.md` and `docs/schema.md` together. Keep the validator offline.
 
-## Coding Style & Naming Conventions
-Use consistent formatting and keep style enforcement automated. Prefer 2 spaces for front-end projects and 4 spaces for Python or other back-end code; follow the formatter for the language in use.
+## Style and tests
 
-Naming patterns:
-- `snake_case` for Python files and functions
-- `camelCase` for JavaScript/TypeScript variables and functions
-- `PascalCase` for classes and React components
-
-Add a formatter and linter early and run them before opening a pull request.
-
-## Testing Guidelines
-Place tests under `tests/` and mirror the source layout where practical. Use descriptive test names such as `test_cli_rejects_missing_config` or `client.spec.ts`.
-
-Every new feature or bug fix should include automated coverage where feasible. If coverage is not practical, explain the gap in the pull request.
+Use two spaces for Ruby, YAML and JSON. Add regression cases under `tests/` for new constraints and bug fixes. Keep samples portable and free of account-specific details.
 
 ## Commit & Pull Request Guidelines
-Git history is not available in this workspace, so no repository-specific commit convention can be inferred. Use short, imperative commit messages such as `Add initial CLI scaffold` or `Fix config parsing`.
+Use short, imperative commit messages such as `Add initial CLI scaffold` or `Fix config parsing`.
 
 Pull requests should include:
 - a brief description of the change

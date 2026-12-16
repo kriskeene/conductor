@@ -1,4 +1,4 @@
-version: 1
+version: 2
 
 orchestration:
   name: conductor
@@ -16,9 +16,7 @@ orchestration:
 agents:
   - id: conductor
     type: agent
-    model: gpt-5.4
-    fallback_model: gpt-5.4-mini
-    reasoning_effort: high
+    profile: critical
     persona_file: .conductor/agents/conductor.md
     delegates_to:
       - planner
@@ -33,74 +31,69 @@ agents:
 
   - id: planner
     type: subagent
-    model: gpt-5.4
-    fallback_model: gpt-5.4-mini
-    reasoning_effort: high
+    profile: standard
     persona_file: .conductor/agents/planner.md
 
   - id: researcher
     type: subagent
-    model: gpt-5.4
-    fallback_model: gpt-5.4-mini
-    reasoning_effort: medium
+    profile: standard
     persona_file: .conductor/agents/researcher.md
 
   - id: designer
     type: subagent
-    model: gpt-5.4
-    fallback_model: gpt-5.4-mini
-    reasoning_effort: high
+    profile: critical
     persona_file: .conductor/agents/designer.md
 
   - id: coder
     type: subagent
-    model: gpt-5.3-codex
-    fallback_model: gpt-5.2-codex
-    reasoning_effort: high
+    profile: standard
     persona_file: .conductor/agents/coder.md
 
   - id: reviewer
     type: subagent
-    model: gpt-5.3-codex
-    fallback_model: gpt-5.2-codex
-    reasoning_effort: high
+    profile: critical
     persona_file: .conductor/agents/reviewer.md
 
   - id: tester
     type: subagent
-    model: gpt-5.3-codex
-    fallback_model: gpt-5.2-codex
-    reasoning_effort: medium
+    profile: standard
     persona_file: .conductor/agents/tester.md
 
   - id: linter
     type: subagent
-    model: gpt-5.4-mini
-    fallback_model: gpt-5.4
-    reasoning_effort: low
+    profile: focused
     persona_file: .conductor/agents/linter.md
 
   - id: integrator
     type: subagent
-    model: gpt-5.3-codex
-    fallback_model: gpt-5.2-codex
-    reasoning_effort: high
+    profile: critical
     persona_file: .conductor/agents/integrator.md
 
   - id: documenter
     type: subagent
-    model: gpt-5.4-mini
-    fallback_model: gpt-5.4
-    reasoning_effort: low
+    profile: focused
     persona_file: .conductor/agents/documenter.md
 
 model_policy:
-  primary_rule: keep planning and design on GPT-5.4, keep code-writing and code-review on Codex-family models, and use mini models for low-risk support roles
-  fallback_rule: prefer same-family alternatives first; when a role already runs on a mini model, fall back to the smallest practical same-family substitute available
-  examples:
-    - gpt-5.4 -> gpt-5.4-mini
-    - gpt-5.3-codex -> gpt-5.2-codex
-    - gpt-5.4-mini -> gpt-5.4
+  # Manual selection only. The same effort applies to both candidates.
+  fallback:
+    mode: manual
+    trigger: primary_unavailable_before_start
+    max_hops: 1
+    on_exhaustion: stop
+  profiles:
+    critical:
+      model: gpt-6.3-astra
+      fallback_model: gpt-6.2-astra
+      reasoning_effort: high
+    standard:
+      model: gpt-6.2-sol
+      fallback_model: gpt-6.3-astra
+      reasoning_effort: medium
+    focused:
+      model: gpt-6-luna
+      fallback_model: gpt-6.2-sol
+      reasoning_effort: high
 
 workflows:
   default:

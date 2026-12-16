@@ -4,7 +4,7 @@
 require "pathname"
 
 ROOT = Pathname(__dir__).parent
-MARKDOWN_FILES = Dir.glob(ROOT.join("**/*.md")).sort
+MARKDOWN_FILES = Dir.glob(["**/*.md", ".conductor/**/*.md"], base: ROOT).sort
 
 def markdown_links(content)
   content.scan(/\[[^\]]+\]\(([^)]+)\)/).flatten
@@ -17,7 +17,7 @@ end
 errors = []
 
 MARKDOWN_FILES.each do |file_path|
-  file = Pathname(file_path)
+  file = ROOT.join(file_path)
   markdown_links(file.read).each do |link|
     next if ignore_link?(link)
 

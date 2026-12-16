@@ -1,135 +1,153 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://example.com/conductor.schema.json",
-  "title": "Conductor Schema",
+  "title": "Conductor contract v2",
   "type": "object",
+  "additionalProperties": false,
   "required": [
-    "version",
-    "orchestration",
-    "agents",
-    "workflows",
-    "routing_rules",
-    "coordination_rules"
+    "version", "orchestration", "agents", "model_policy",
+    "workflows", "routing_rules", "coordination_rules"
   ],
   "properties": {
-    "version": {
-      "type": [
-        "string",
-        "number"
-      ]
-    },
+    "version": { "const": 2 },
     "orchestration": {
       "type": "object",
+      "additionalProperties": false,
       "required": [
-        "name",
-        "purpose",
-        "description",
-        "execution_mode",
-        "default_entry_agent",
-        "runtime_status"
+        "name", "purpose", "description", "execution_mode",
+        "default_entry_agent", "runtime_status"
       ],
       "properties": {
-        "name": {
-          "type": "string"
-        },
-        "purpose": {
-          "type": "string"
-        },
-        "description": {
-          "type": "string"
-        },
-        "execution_mode": {
-          "type": "string"
-        },
-        "default_entry_agent": {
-          "type": "string"
-        },
-        "runtime_status": {
-          "type": "string"
-        }
-      },
-      "additionalProperties": true
+        "name": { "$ref": "#/$defs/text" },
+        "purpose": { "$ref": "#/$defs/text" },
+        "description": { "$ref": "#/$defs/text" },
+        "execution_mode": { "const": "sequential_with_targeted_parallelism" },
+        "default_entry_agent": { "const": "conductor" },
+        "runtime_status": { "const": "config_first" }
+      }
     },
     "agents": {
       "type": "array",
-      "minItems": 1,
-      "items": {
-        "type": "object",
-        "required": [
-          "id",
-          "type",
-          "model",
-          "fallback_model",
-          "reasoning_effort",
-          "persona_file"
-        ],
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "type": {
-            "type": "string"
-          },
-          "model": {
-            "type": "string"
-          },
-          "fallback_model": {
-            "type": "string"
-          },
-          "reasoning_effort": {
-            "type": "string"
-          },
-          "persona_file": {
-            "type": "string"
-          },
-          "delegates_to": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "additionalProperties": true
-      }
+      "minItems": 2,
+      "items": { "$ref": "#/$defs/agent" }
     },
     "model_policy": {
       "type": "object",
-      "additionalProperties": true
+      "additionalProperties": false,
+      "required": ["fallback", "profiles"],
+      "properties": {
+        "fallback": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mode", "trigger", "max_hops", "on_exhaustion"],
+          "properties": {
+            "mode": { "const": "manual" },
+            "trigger": { "const": "primary_unavailable_before_start" },
+            "max_hops": { "const": 1 },
+            "on_exhaustion": { "const": "stop" }
+          }
+        },
+        "profiles": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["critical", "standard", "focused"],
+          "properties": {
+            "critical": {
+              "$ref": "#/$defs/profile",
+              "properties": {
+                "model": { "$ref": "#/$defs/astra" },
+                "fallback_model": { "$ref": "#/$defs/astra" },
+                "reasoning_effort": { "const": "high" }
+              }
+            },
+            "standard": {
+              "$ref": "#/$defs/profile",
+              "properties": {
+                "model": { "$ref": "#/$defs/sol" },
+                "fallback_model": { "$ref": "#/$defs/astra" },
+                "reasoning_effort": { "enum": ["medium", "high"] }
+              }
+            },
+            "focused": {
+              "$ref": "#/$defs/profile",
+              "properties": {
+                "model": { "const": "gpt-6-luna" },
+                "fallback_model": { "$ref": "#/$defs/sol" },
+                "reasoning_effort": { "const": "high" }
+              }
+            }
+          }
+        }
+      }
     },
     "workflows": {
       "type": "object",
+      "required": ["default"],
+      "propertyNames": { "$ref": "#/$defs/id" },
       "additionalProperties": {
         "type": "array",
-        "items": {
-          "type": "string"
-        }
+        "minItems": 3,
+        "items": { "$ref": "#/$defs/id" }
       }
     },
     "routing_rules": {
       "type": "array",
+      "minItems": 1,
       "items": {
         "type": "object",
-        "required": [
-          "when",
-          "send_to"
-        ],
+        "additionalProperties": false,
+        "required": ["when", "send_to"],
         "properties": {
-          "when": {
-            "type": "string"
-          },
-          "send_to": {
-            "type": "string"
-          }
-        },
-        "additionalProperties": true
+          "when": { "$ref": "#/$defs/text" },
+          "send_to": { "$ref": "#/$defs/id" }
+        }
       }
     },
     "coordination_rules": {
       "type": "array",
-      "items": {
-        "type": "string"
-      }
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/text" }
     }
   },
-  "additionalProperties": true
+  "$defs": {
+    "text": { "type": "string", "pattern": "\\S" },
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_-]*$", "not": { "pattern": "[\\r\\n]" } },
+    "astra": { "enum": ["gpt-6.3-astra", "gpt-6.2-astra"] },
+    "sol": { "const": "gpt-6.2-sol" },
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model", "fallback_model", "reasoning_effort"],
+      "properties": {
+        "model": { "$ref": "#/$defs/text" },
+        "fallback_model": { "$ref": "#/$defs/text" },
+        "reasoning_effort": { "$ref": "#/$defs/text" }
+      }
+    },
+    "agent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "profile", "persona_file"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "type": { "enum": ["agent", "subagent"] },
+        "profile": { "enum": ["critical", "standard", "focused"] },
+        "persona_file": { "type": "string", "pattern": "^\\.conductor/agents/[a-z][a-z0-9_-]*\\.md$" },
+        "delegates_to": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/id" }
+        }
+      },
+      "if": { "properties": { "id": { "const": "conductor" } } },
+      "then": {
+        "required": ["delegates_to"],
+        "properties": { "type": { "const": "agent" }, "profile": { "const": "critical" } }
+      },
+      "else": {
+        "properties": { "type": { "const": "subagent" } },
+        "not": { "required": ["delegates_to"] }
+      }
+    }
+  }
 }

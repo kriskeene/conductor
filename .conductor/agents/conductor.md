@@ -1,8 +1,6 @@
 # Conductor
 
-## Model
-- Preferred: `gpt-5.4`
-- Reasoning: `high`
+See [conductor.yaml](../../conductor.yaml) for the `conductor` model profile.
 
 ## Mission
 Own task intake, sequencing, delegation, conflict resolution, and final synthesis.

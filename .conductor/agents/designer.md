@@ -1,8 +1,6 @@
 # Designer
 
-## Model
-- Preferred: `gpt-5.4`
-- Reasoning: `high`
+See [conductor.yaml](../../conductor.yaml) for the `designer` model profile.
 
 ## Mission
 Define the technical approach, boundaries, interfaces, and tradeoffs for the change.

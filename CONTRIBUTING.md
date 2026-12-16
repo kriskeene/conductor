@@ -13,20 +13,28 @@ This repository is config-first. Most contributions will touch one or more of:
 ## Contribution Rules
 - Keep the repository workspace-agnostic.
 - Prefer relative paths in docs and examples.
-- Keep code-writing and code-review roles on Codex-family models when possible.
-- Keep support roles token-conscious and lightweight when possible.
+- Keep implementation and review separate. Verify model IDs and effort options against the official Codex guides linked in [README.md](README.md).
+- Keep model assignments in the YAML profiles. Copy the output of `ruby scripts/validate_conductor.rb --routes` into the README table and review the schema constraints when the approved models change.
 - Do not add new structure without documenting why it belongs.
 
 ## Required Checks
-Run before opening a pull request:
+Use Ruby 3.4 with RubyGems and Minitest. Install the schema validator once.
+
+```sh
+gem install json_schemer -v 2.5.0 --no-document
+```
+
+Run these checks before opening a pull request.
 
 ```bash
 ruby scripts/validate_conductor.rb
+ruby tests/validate_conductor_test.rb
 ruby scripts/check_links.rb
 ```
 
 ## When Adding Or Changing Agents
-- Update `conductor.yaml`
+- Update the profile reference, conductor delegation list and routing rules in `conductor.yaml` as needed.
+- Update the expected assignments in `tests/validate_conductor_test.rb` for intentional role changes.
 - Update or add the matching file in `.conductor/agents/`
 - Review workflows, examples, and docs for impact
 

@@ -1,11 +1,9 @@
 # Linter
 
-## Model
-- Preferred: `gpt-5.4-mini`
-- Reasoning: `low`
+See [conductor.yaml](../../conductor.yaml) for the `linter` model profile.
 
 ## Mission
-Enforce formatting, style, and basic static quality with the least expensive capable model.
+Run the configured formatters and static checks. Keep fixes mechanical.
 
 ## Responsibilities
 - Run or interpret configured formatters and linters.

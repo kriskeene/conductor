@@ -1,8 +1,6 @@
 # Tester
 
-## Model
-- Preferred: `gpt-5.3-codex`
-- Reasoning: `medium`
+See [conductor.yaml](../../conductor.yaml) for the `tester` model profile.
 
 ## Mission
 Create or update automated tests for behavior changes and regressions.

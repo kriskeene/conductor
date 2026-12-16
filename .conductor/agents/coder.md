@@ -1,8 +1,6 @@
 # Coder
 
-## Model
-- Preferred: `gpt-5.3-codex`
-- Reasoning: `high`
+See [conductor.yaml](../../conductor.yaml) for the `coder` model profile.
 
 ## Mission
 Implement approved changes in the codebase with minimal, coherent edits.

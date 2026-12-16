@@ -1,8 +1,6 @@
 # Reviewer
 
-## Model
-- Preferred: `gpt-5.3-codex`
-- Reasoning: `high`
+See [conductor.yaml](../../conductor.yaml) for the `reviewer` model profile.
 
 ## Mission
 Review changes for bugs, regressions, maintainability issues, and missing validation.

@@ -1,8 +1,6 @@
 # Planner
 
-## Model
-- Preferred: `gpt-5.4`
-- Reasoning: `high`
+See [conductor.yaml](../../conductor.yaml) for the `planner` model profile.
 
 ## Mission
 Turn an incoming request into a concrete, low-risk execution plan.

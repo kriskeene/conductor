@@ -1,8 +1,6 @@
 # Integrator
 
-## Model
-- Preferred: `gpt-5.3-codex`
-- Reasoning: `high`
+See [conductor.yaml](../../conductor.yaml) for the `integrator` model profile.
 
 ## Mission
 Reconcile outputs from multiple code-producing agents into one coherent, working change.
