@@ -35,6 +35,7 @@ Recommended lifecycle:
 - Reconcile any cross-document references if multiple files changed together.
 
 ### 7. Conductor
+- Send any files the integrator changed back to the reviewer before closing.
 - Summarize the structural improvement and any remaining clarity gaps.
 
 ## Likely Outputs

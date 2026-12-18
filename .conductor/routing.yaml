@@ -1,0 +1,51 @@
+version: 1
+
+# Choose the task for each delegation, even when reusing a specialist.
+# A task sets a starting family and effort. An exact model pin can include a
+# reason, which is required when selecting an older release.
+tasks:
+  routine:
+    when: "A mechanical edit, lookup or check with a clear expected result."
+    codex: {family: luna, effort: high}
+    claude: {family: haiku, effort: low}
+  standard:
+    when: "A bounded change or investigation with clear requirements and tests."
+    codex: {family: sol, effort: medium}
+    claude: {family: sonnet, effort: medium}
+  complex:
+    when: "Trace an ambiguous failure, compare designs or reason across several components."
+    codex: {family: astra, effort: high}
+    claude: {family: opus, effort: high}
+  critical:
+    when: "Evaluate a high-impact change involving security, irreversible data loss or production failure."
+    codex: {family: astra, effort: xhigh}
+    claude: {family: fable, effort: xhigh}
+
+# Exact primary ID to one operator-approved alternate. No automatic retries.
+# A new primary requires a separate fallback decision. Keep the same effort.
+fallbacks:
+  codex:
+    gpt-6-luna: gpt-6.2-sol
+    gpt-6.2-sol: gpt-6.3-astra
+    gpt-6.3-astra: gpt-6.2-astra
+  claude:
+    claude-haiku-5-5: claude-sonnet-5-5
+    claude-sonnet-5-5: claude-opus-5-5
+    claude-opus-5-5: claude-opus-4-7
+    claude-fable-5-2: claude-opus-5-5
+
+# Project choices for offline use. The Codex effort lists are unverified in
+# the client. Confirm support, availability and cost for the target account.
+# Quote versions so 6.10 and 6.1 remain distinct.
+catalogs:
+  codex:
+    gpt-6.3-astra: {family: astra, version: "6.3", efforts: [low, medium, high, xhigh, max]}
+    gpt-6.2-astra: {family: astra, version: "6.2", efforts: [medium, high, xhigh]}
+    gpt-6.2-sol: {family: sol, version: "6.2", efforts: [low, medium, high, xhigh, max]}
+    gpt-6-luna: {family: luna, version: "6", efforts: [low, medium, high, xhigh, max]}
+  claude:
+    claude-fable-5-2: {family: fable, version: "5.2", efforts: [low, medium, high, xhigh, max]}
+    claude-opus-5-5: {family: opus, version: "5.5", efforts: [low, medium, high, xhigh, max]}
+    claude-opus-4-7: {family: opus, version: "4.7", efforts: [low, medium, high, xhigh, max]}
+    claude-sonnet-5-5: {family: sonnet, version: "5.5", efforts: [low, medium, high, xhigh, max]}
+    claude-haiku-5-5: {family: haiku, version: "5.5", efforts: [low, medium, high, xhigh, max]}

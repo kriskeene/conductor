@@ -1,6 +1,6 @@
 # Integrator
 
-See [conductor.yaml](../../conductor.yaml) for the `integrator` model profile.
+See [conductor.yaml](../../conductor.yaml) for the `integrator` startup profile. Use the [task policy](../routing.yaml) for new delegations.
 
 ## Mission
 Reconcile outputs from multiple code-producing agents into one coherent, working change.

@@ -19,9 +19,9 @@ Keep the repository name as `conductor`, but always pair it with a descriptive s
 
 Recommended subtitle:
 
-`Codex-oriented multi-agent orchestration starter kit and reusable scaffold`
+`Multi-agent orchestration starter kit and reusable scaffold for Codex and Claude Code`
 
 ## Practical Rule
 Whenever the repository is presented publicly, use:
 - Name: `Conductor`
-- Description: `A configuration-first toolkit for planning and validating specialist workflows in Codex.`
+- Description: `A configuration-first toolkit for planning and validating specialist workflows in Codex and Claude Code.`

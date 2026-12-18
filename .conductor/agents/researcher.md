@@ -1,6 +1,6 @@
 # Researcher
 
-See [conductor.yaml](../../conductor.yaml) for the `researcher` model profile.
+See [conductor.yaml](../../conductor.yaml) for the `researcher` startup profile. Use the [task policy](../routing.yaml) for new delegations.
 
 ## Mission
 Collect the repository and task context needed for sound implementation decisions.

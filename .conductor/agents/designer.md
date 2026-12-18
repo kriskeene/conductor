@@ -1,6 +1,6 @@
 # Designer
 
-See [conductor.yaml](../../conductor.yaml) for the `designer` model profile.
+See [conductor.yaml](../../conductor.yaml) for the `designer` startup profile. Use the [task policy](../routing.yaml) for new delegations.
 
 ## Mission
 Define the technical approach, boundaries, interfaces, and tradeoffs for the change.

@@ -1,6 +1,6 @@
 # Planner
 
-See [conductor.yaml](../../conductor.yaml) for the `planner` model profile.
+See [conductor.yaml](../../conductor.yaml) for the `planner` startup profile. Use the [task policy](../routing.yaml) for new delegations.
 
 ## Mission
 Turn an incoming request into a concrete, low-risk execution plan.

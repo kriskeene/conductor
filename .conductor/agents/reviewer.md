@@ -1,6 +1,6 @@
 # Reviewer
 
-See [conductor.yaml](../../conductor.yaml) for the `reviewer` model profile.
+See [conductor.yaml](../../conductor.yaml) for the `reviewer` startup profile. Use the [task policy](../routing.yaml) for new delegations.
 
 ## Mission
 Review changes for bugs, regressions, maintainability issues, and missing validation.

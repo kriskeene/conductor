@@ -1,0 +1,2 @@
+# Keep LF line endings on every platform, so generated files compare equal.
+* text=auto eol=lf

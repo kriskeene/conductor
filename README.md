@@ -1,25 +1,72 @@
 # Conductor
 
-Conductor is a configuration-first toolkit for dividing software changes among a coordinator and nine specialist roles. It records who owns each step, which model to select and what evidence to bring back for review.
+A starter kit for coordinating coding agents in Claude Code or Codex. Give one coordinator a task. It picks from nine specialists, decides what can run in parallel and brings the evidence back for review.
 
-[conductor.yaml](conductor.yaml) defines the roles, model choices, handoffs and default workflow. The [personas](.conductor/agents) describe what each role returns. You can validate the contract and print its routes locally without a Codex account.
+## Quick start
 
-**Execution boundary.** `runtime_status: config_first` means a person or a separate tool applies these instructions. The scripts don't start agents, call models, detect availability, retry work or enforce approvals.
-
-## Inspect the policy
-
-Use Ruby 3.4 with RubyGems and its bundled Minitest. Install the schema validator once, then run these commands from the repository root.
+Use a signed-in client. You can try the included agents without installing Ruby or generating files.
 
 ```sh
-gem install json_schemer -v 2.5.0 --no-document
-ruby scripts/validate_conductor.rb --routes
-ruby tests/validate_conductor_test.rb
-ruby scripts/check_links.rb
+git clone https://github.com/kriskeene/conductor.git
+cd conductor
 ```
 
-The first Ruby command validates the JSON Schema, YAML and repository references before printing the table below. Omit `--routes` for a short status. The tests compare the table against this README and exercise invalid configurations. The [CI workflow](.github/workflows/validate.yml) runs the same checks. See the [v2 migration notes](docs/spec.md) for changes to the agent fields.
+**Claude Code** · Start the coordinator with Sonnet for a first run.
 
-## Model routing
+```sh
+claude --agent conductor --model sonnet --effort high
+```
+
+Omit `--model sonnet` to use the configured coordinator, Fable 5.2. This choice only sets the main session. Check your plan for model access and usage costs.
+
+**Codex** · Run `codex` in the same directory. The [project instructions](AGENTS.md) tell the coordinator how to delegate using the Markdown personas. Codex does not register the YAML as native agents.
+
+**Try this read-only task in either client**
+
+> Act as Conductor. Ask only the researcher to read conductor.yaml and the workflow files. Which checks can run in parallel, and when can the reviewer start? Cite the files. Do not edit anything or run the checks.
+
+Look for a researcher handoff and an answer you can verify in [conductor.yaml](conductor.yaml). Testing and linting can overlap once the change is stable and their writes won't conflict. Review follows both results. If delegation is unavailable, ask the client to read the [researcher persona](.conductor/agents/researcher.md) directly.
+
+To use Conductor in your own project, follow the [adoption guide](docs/adoption-guide.md).
+
+## How it works
+
+For a [bug fix](.conductor/workflows/bugfix.md), the researcher traces the failure, the planner scopes the fix and the coder makes the change. The tester and linter supply evidence for an independent reviewer. The coordinator brings in a designer, integrator or documenter only when needed. See the [worked examples](examples/README.md).
+
+**Choose the role for the work and the model for the task.** The same reviewer might use Haiku at low effort for a spelling fix and Fable at a higher effort for a migration that could lose data. Its permissions stay the same.
+
+- Set constraints in your prompt or change the [task defaults](.conductor/routing.yaml). The coordinator chooses the family, model, version and reasoning effort for each delegation.
+- Prefer the newest compatible version in the chosen family. Record why an older one is needed. The bundled catalog is a snapshot. You can [supply a current inventory or pin a version](docs/routing.md).
+- If a primary is unavailable before work starts, you can approve [one manual fallback](docs/routing.md#manual-fallback) at the same effort. Conductor never retries work automatically.
+
+This is a configuration-first project (`runtime_status: config_first`). Your client runs the agents and controls actual access. The optional scripts validate files, resolve a requested route offline and generate Claude Code definitions. They do not contact providers, discover models or enforce the workflow. No session with a real model is recorded here.
+
+<details>
+<summary>Client behavior, permissions and startup profiles</summary>
+
+### Claude Code
+
+The [ten native definitions](.claude/agents) include a coordinator with read tools and permission to delegate to nine specialists. The planner, researcher, designer and reviewer list only read tools. Only the coder, tester, linter and integrator list Bash. Shell access depends on the host. Review your client permissions before allowing changes.
+
+A call can override a definition. Use a [dedicated session](docs/routing.md#dedicated-claude-session) for an exact version. See the [Claude Code guide](docs/claude-code.md) for verification and limits.
+
+### Codex
+
+When supported, the coordinator requests a model and reasoning effort for each new subagent. Custom TOML settings can override those requests. Check the [Codex subagent guide](https://learn.chatgpt.com/docs/agent-configuration/subagents) and verify model access in your client.
+
+### Startup profiles
+
+These are the defaults before a task-specific choice. The [Claude mapping](.conductor/providers/claude.yaml) and [Codex contract](conductor.yaml) each allow one manual alternate per startup profile. A temporary Claude profile fallback suspends ordinary task routing until you restore the normal definitions.
+
+**Claude Code**
+
+| Profile | Roles | Primary | Manual fallback | Effort |
+| --- | --- | --- | --- | --- |
+| critical | conductor, designer, reviewer, integrator | claude-fable-5-2 | claude-opus-5-5 | high |
+| standard | planner, researcher, coder, tester | claude-sonnet-5-5 | claude-opus-5-5 | medium |
+| focused | linter, documenter | claude-haiku-5-5 | claude-sonnet-5-5 | medium |
+
+**Codex**
 
 | Profile | Roles | Primary | Manual fallback | Effort |
 | --- | --- | --- | --- | --- |
@@ -27,48 +74,34 @@ The first Ruby command validates the JSON Schema, YAML and repository references
 | standard | planner, researcher, coder, tester | gpt-6.2-sol | gpt-6.3-astra | medium |
 | focused | linter, documenter | gpt-6-luna | gpt-6.2-sol | high |
 
-The critical roles resolve design tradeoffs, review risk or reconcile work across components. Sol handles bounded planning, implementation and testing. Luna handles mechanical checks and edits to known facts. Hand a design question found during a documentation edit back to the designer.
+</details>
 
-These are project choices based on OpenAI's [model guide](https://learn.chatgpt.com/docs/models) and [subagent guide](https://learn.chatgpt.com/docs/agent-configuration/subagents), reviewed December 16, 2026. Availability varies by account, workspace and client.
+## Inspect the policy
 
-**Before starting a role**, check the model and effort in the target Codex client, for example with `/model` in the CLI. If the primary is confirmed unavailable, an operator may select the listed fallback once at the same effort. Confirm access, task fit and cost first. Stop if either the reason or the alternative is unclear. Never follow another row's fallback. The [selection rules](docs/spec.md) cover denials, partial work and handoffs.
+For maintainers, use Ruby 3.4 and install the validator once. Compare two routes for the same reviewer without starting a model.
 
-## Follow a change
+```sh
+gem install json_schemer -v 2.5.0 --no-document
+ruby scripts/route_task.rb --client claude --role reviewer --task routine
+ruby scripts/route_task.rb --client claude --role reviewer --task critical
+```
 
-For a [bug fix](.conductor/workflows/bugfix.md), the conductor asks the researcher to identify the failure path. The planner proposes the smallest fix. The coder implements it, then the tester supplies a regression case and the linter reports static checks. The reviewer checks the diff against that evidence. The conductor records remaining risks and returns the result.
+Use `--client codex` to compare Codex routes. To change a definition, edit the source [personas](.conductor/agents) or configuration, then run `ruby scripts/generate_claude_agents.rb`. The generator refuses to overwrite hand edits.
 
-For example, suppose the reviewer is about to start and the workspace lacks the primary Astra model. Check whether the alternate Astra model supports high effort. If it does, record the substitution and the reason. Otherwise leave the review pending. A successful lint pass cannot close the review.
+<details>
+<summary>Run the same checks as CI</summary>
 
-The full default sequence is
+```sh
+ruby scripts/validate_conductor.rb
+ruby scripts/generate_claude_agents.rb --check
+ruby tests/validate_conductor_test.rb
+ruby tests/claude_agents_test.rb
+ruby tests/task_routing_test.rb
+ruby scripts/check_links.rb
+```
 
-`conductor → planner → researcher → designer → coder → tester → linter → reviewer → integrator → documenter → conductor`
+Add `--routes` or `--claude-routes` to the validation command to print the startup tables.
 
-The [conductor](.conductor/agents/conductor.md) selects the smallest useful workflow. Once changes are stable, testing and linting may overlap if they won't write to the same files. Review follows both results. Use the integrator only when outputs need reconciliation.
+</details>
 
-| Handoff | Expected evidence |
-| --- | --- |
-| [Planner](.conductor/agents/planner.md) and [researcher](.conductor/agents/researcher.md) | Ordered steps, dependencies, file references and open questions |
-| [Designer](.conductor/agents/designer.md) | Interfaces, tradeoffs and constraints |
-| [Coder](.conductor/agents/coder.md) | Scoped diff and implementation notes |
-| [Tester](.conductor/agents/tester.md) and [linter](.conductor/agents/linter.md) | Results, coverage gaps and outstanding failures |
-| [Reviewer](.conductor/agents/reviewer.md) | Findings by severity and residual risks |
-| [Integrator](.conductor/agents/integrator.md) | Resolved conflicts and verification of the combined change |
-| [Documenter](.conductor/agents/documenter.md) | Updated usage guidance and remaining gaps |
-
-Other playbooks cover [features](.conductor/workflows/feature.md), [refactors](.conductor/workflows/refactor.md), [documentation](.conductor/workflows/docs.md) and [review](.conductor/workflows/review.md). The [worked examples](examples/README.md) show how to shorten the sequence.
-
-## Use with Codex
-
-Local Codex clients can delegate to subagents. Project-specific agents use `.codex/agents/*.toml` with `name`, `description` and `developer_instructions`. The optional `model` and `model_reasoning_effort` fields set their model preferences. Subagents inherit parent permissions. The [official configuration guide](https://learn.chatgpt.com/docs/agent-configuration/subagents) describes precedence and limits.
-
-This repository supplies Markdown personas and a project-specific YAML contract. Codex does not automatically register them as native agents. To use a persona manually, select the model and effort yourself and give Codex a bounded task like this one.
-
-> Read `.conductor/agents/reviewer.md` and `.conductor/skills/review-checklist.md`. Review the current diff without editing files. Report findings in severity order with file references, missing tests and residual risk.
-
-A TOML exporter, a live model check and a workflow runner are possible extensions. None ships here.
-
-## Adapt the toolkit
-
-Use the [adoption guide](docs/adoption-guide.md) to integrate the files with an existing build. Read the [schema guide](docs/schema.md) before changing the [JSON Schema](schema/conductor.schema.json). The [skills directory](.conductor/skills) holds Markdown checklists. See [skills and MCP](.conductor/architecture/skills-vs-mcp.md) for the integration boundary.
-
-[Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Possible extensions](docs/first-issues.md)
+[Architecture](docs/architecture.md) · [Schemas](docs/schema.md) · [Contract and migration](docs/spec.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [License](LICENSE)

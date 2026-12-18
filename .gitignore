@@ -29,6 +29,10 @@ temp/
 .env
 .env.*
 
+# Claude Code local files
+CLAUDE.local.md
+.claude/settings.local.json
+
 # Build artifacts
 dist/
 build/

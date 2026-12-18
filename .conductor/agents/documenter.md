@@ -1,6 +1,6 @@
 # Documenter
 
-See [conductor.yaml](../../conductor.yaml) for the `documenter` model profile.
+See [conductor.yaml](../../conductor.yaml) for the `documenter` startup profile. Use the [task policy](../routing.yaml) for new delegations.
 
 ## Mission
 Keep contributor-facing and user-facing documentation aligned with the actual workflow and code.

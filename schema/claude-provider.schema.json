@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Conductor Claude Code provider mapping v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version", "provider", "client", "profiles", "tool_profiles", "agent_tools"
+  ],
+  "properties": {
+    "version": { "const": 1 },
+    "provider": { "const": "anthropic" },
+    "client": { "const": "claude_code" },
+    "profiles": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["critical", "standard", "focused"],
+      "properties": {
+        "critical": {
+          "$ref": "#/$defs/profile",
+          "properties": {
+            "model": { "$ref": "#/$defs/frontier" },
+            "fallback_model": { "$ref": "#/$defs/frontier" },
+            "reasoning_effort": { "const": "high" }
+          }
+        },
+        "standard": {
+          "$ref": "#/$defs/profile",
+          "properties": {
+            "model": { "const": "claude-sonnet-5-5" },
+            "fallback_model": { "const": "claude-opus-5-5" },
+            "reasoning_effort": { "enum": ["medium", "high"] }
+          }
+        },
+        "focused": {
+          "$ref": "#/$defs/profile",
+          "properties": {
+            "model": { "const": "claude-haiku-5-5" },
+            "fallback_model": { "const": "claude-sonnet-5-5" },
+            "reasoning_effort": { "const": "medium" }
+          }
+        }
+      }
+    },
+    "tool_profiles": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["read_only", "edit", "edit_and_execute"],
+      "properties": {
+        "read_only": {
+          "$ref": "#/$defs/tools",
+          "items": { "enum": ["Read", "Grep", "Glob"] },
+          "allOf": [{ "$ref": "#/$defs/reads" }]
+        },
+        "edit": {
+          "$ref": "#/$defs/tools",
+          "items": { "enum": ["Read", "Grep", "Glob", "Edit", "Write"] },
+          "allOf": [{ "$ref": "#/$defs/reads" }, { "$ref": "#/$defs/edits" }]
+        },
+        "edit_and_execute": {
+          "$ref": "#/$defs/tools",
+          "items": { "enum": ["Read", "Grep", "Glob", "Edit", "Write", "Bash"] },
+          "allOf": [{ "$ref": "#/$defs/reads" }, { "$ref": "#/$defs/edits" }, { "$ref": "#/$defs/runs" }]
+        }
+      }
+    },
+    "agent_tools": {
+      "type": "object",
+      "minProperties": 2,
+      "propertyNames": { "$ref": "#/$defs/id" },
+      "properties": {
+        "planner": { "const": "read_only" },
+        "researcher": { "const": "read_only" },
+        "designer": { "const": "read_only" },
+        "reviewer": { "const": "read_only" }
+      },
+      "additionalProperties": { "enum": ["read_only", "edit", "edit_and_execute"] }
+    }
+  },
+  "$defs": {
+    "text": { "type": "string", "pattern": "\\S" },
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_-]*$", "not": { "pattern": "[\\r\\n]" } },
+    "frontier": { "enum": ["claude-fable-5-2", "claude-opus-5-5"] },
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model", "fallback_model", "reasoning_effort"],
+      "properties": {
+        "model": { "$ref": "#/$defs/text" },
+        "fallback_model": { "$ref": "#/$defs/text" },
+        "reasoning_effort": { "$ref": "#/$defs/text" }
+      }
+    },
+    "tools": { "type": "array", "minItems": 1, "uniqueItems": true },
+    "reads": { "contains": { "const": "Read" } },
+    "edits": { "contains": { "enum": ["Edit", "Write"] } },
+    "runs": { "contains": { "const": "Bash" } }
+  }
+}

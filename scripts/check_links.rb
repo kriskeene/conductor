@@ -4,7 +4,8 @@
 require "pathname"
 
 ROOT = Pathname(__dir__).parent
-MARKDOWN_FILES = Dir.glob(["**/*.md", ".conductor/**/*.md"], base: ROOT).sort
+# Only the generated agents under .claude/ belong to the repository.
+MARKDOWN_FILES = Dir.glob(["**/*.md", ".conductor/**/*.md", ".claude/agents/**/*.md"], base: ROOT).sort
 
 def markdown_links(content)
   content.scan(/\[[^\]]+\]\(([^)]+)\)/).flatten
@@ -18,10 +19,12 @@ errors = []
 
 MARKDOWN_FILES.each do |file_path|
   file = ROOT.join(file_path)
-  markdown_links(file.read).each do |link|
+  # Read as UTF-8 whatever the locale. The default encoding follows LANG.
+  markdown_links(file.read(encoding: "UTF-8").scrub).each do |link|
     next if ignore_link?(link)
 
-    clean = link.split("#", 2).first
+    # Drop an optional title, then the anchor.
+    clean = link.strip.split(/\s/, 2).first.to_s.split("#", 2).first.to_s
     next if clean.empty?
 
     target = (file.dirname + clean).cleanpath

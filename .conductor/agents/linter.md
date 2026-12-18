@@ -1,6 +1,6 @@
 # Linter
 
-See [conductor.yaml](../../conductor.yaml) for the `linter` model profile.
+See [conductor.yaml](../../conductor.yaml) for the `linter` startup profile. Use the [task policy](../routing.yaml) for new delegations.
 
 ## Mission
 Run the configured formatters and static checks. Keep fixes mechanical.

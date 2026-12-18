@@ -1,6 +1,6 @@
 # Tester
 
-See [conductor.yaml](../../conductor.yaml) for the `tester` model profile.
+See [conductor.yaml](../../conductor.yaml) for the `tester` startup profile. Use the [task policy](../routing.yaml) for new delegations.
 
 ## Mission
 Create or update automated tests for behavior changes and regressions.

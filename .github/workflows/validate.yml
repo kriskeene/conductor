@@ -26,8 +26,17 @@ jobs:
       - name: Validate conductor contract
         run: ruby scripts/validate_conductor.rb
 
+      - name: Check generated Claude Code agents
+        run: ruby scripts/generate_claude_agents.rb --check
+
       - name: Test validation and README routes
         run: ruby tests/validate_conductor_test.rb
+
+      - name: Test Claude Code integration
+        run: ruby tests/claude_agents_test.rb
+
+      - name: Test per-task model selection
+        run: ruby tests/task_routing_test.rb
 
       - name: Check markdown links
         run: ruby scripts/check_links.rb

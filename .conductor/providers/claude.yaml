@@ -1,0 +1,55 @@
+version: 1
+
+# Startup defaults and tool access. See .conductor/routing.yaml for task choices.
+# Claude Code mapping for the Conductor contract. `profiles` uses the profile
+# names from `model_policy.profiles` in conductor.yaml, and the manual fallback
+# rules in `model_policy.fallback` apply unchanged. Model IDs are Claude API IDs.
+provider: anthropic
+client: claude_code
+
+profiles:
+  critical:
+    model: claude-fable-5-2
+    fallback_model: claude-opus-5-5
+    reasoning_effort: high
+  standard:
+    model: claude-sonnet-5-5
+    fallback_model: claude-opus-5-5
+    reasoning_effort: medium
+  focused:
+    model: claude-haiku-5-5
+    fallback_model: claude-sonnet-5-5
+    reasoning_effort: medium
+
+# Claude Code tool names. The conductor's Agent(...) allowlist is derived from
+# `delegates_to` in conductor.yaml, so `Agent` never appears here.
+tool_profiles:
+  read_only:
+    - Read
+    - Grep
+    - Glob
+  edit:
+    - Read
+    - Grep
+    - Glob
+    - Edit
+    - Write
+  edit_and_execute:
+    - Read
+    - Grep
+    - Glob
+    - Edit
+    - Write
+    - Bash
+
+agent_tools:
+  conductor: read_only
+  planner: read_only
+  researcher: read_only
+  designer: read_only
+  coder: edit_and_execute
+  reviewer: read_only
+  tester: edit_and_execute
+  linter: edit_and_execute
+  integrator: edit_and_execute
+  documenter: edit

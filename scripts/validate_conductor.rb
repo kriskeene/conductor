@@ -15,8 +15,15 @@ end
 module Conductor
   ROOT = Pathname(__dir__).parent.realpath
   SCHEMA_PATH = ROOT.join("schema/conductor.schema.json")
+  CLAUDE_PATH = ".conductor/providers/claude.yaml"
+  CLAUDE_SCHEMA_PATH = ROOT.join("schema/claude-provider.schema.json")
 
   module_function
+
+  # Read as UTF-8 whatever the locale, so results do not depend on LANG.
+  def read(path)
+    Pathname(path).read(encoding: "UTF-8")
+  end
 
   def load_config(source)
     # safe_load alone would ignore extra documents and overwrite duplicate keys.
@@ -42,13 +49,41 @@ module Conductor
     raise ArgumentError, "invalid YAML: #{e.message}"
   end
 
-  def schema
-    @schema ||= begin
-      definition = JSON.parse(SCHEMA_PATH.read)
-      raise ArgumentError, "invalid JSON Schema" unless JSONSchemer.valid_schema?(definition)
+  def compile_schema(path)
+    definition = JSON.parse(read(path))
+    raise ArgumentError, "invalid JSON Schema" unless JSONSchemer.valid_schema?(definition)
 
-      JSONSchemer.schema(definition)
+    JSONSchemer.schema(definition)
+  end
+
+  def schema
+    @schema ||= compile_schema(SCHEMA_PATH)
+  end
+
+  def claude_schema
+    unless CLAUDE_SCHEMA_PATH.file?
+      raise ArgumentError, "#{CLAUDE_PATH} needs schema/claude-provider.schema.json. " \
+                           "Copy the schema, or delete the mapping to stay Codex-only."
     end
+
+    @claude_schema ||= compile_schema(CLAUDE_SCHEMA_PATH)
+  end
+
+  # The Claude mapping is optional. A repository without the file stays
+  # Codex-only. A file that is present must hold a mapping.
+  def load_claude(root: ROOT)
+    path = root.join(CLAUDE_PATH)
+    return nil unless path.exist? || path.symlink?
+    raise ArgumentError, "expected a regular file at #{CLAUDE_PATH}" unless path.file? && path.realpath == path
+
+    mapping = begin
+      load_config(read(path))
+    rescue ArgumentError => e
+      raise ArgumentError, "#{CLAUDE_PATH}: #{e.message}"
+    end
+    raise ArgumentError, "#{CLAUDE_PATH}: expected a mapping" unless mapping.is_a?(Hash)
+
+    mapping
   end
 
   def validate!(data, root: ROOT)
@@ -99,10 +134,43 @@ module Conductor
     end
   end
 
-  def route_table(data)
+  # Call after validate!. Checks the Claude mapping against the contract.
+  def validate_claude!(claude, data)
+    error = claude_schema.validate(claude).first
+    raise ArgumentError, "claude schema #{error['data_pointer']}: #{error['error']}" if error
+
+    contract_profiles = data.fetch("model_policy").fetch("profiles")
+    profiles = claude.fetch("profiles")
+    unless profiles.keys.sort == contract_profiles.keys.sort
+      raise ArgumentError, "claude profiles must match the contract profiles"
+    end
+
+    # A provider mapping never borrows a model from another provider's mapping.
+    other_models = contract_profiles.values.flat_map { |profile| profile.values_at("model", "fallback_model") }
+    profiles.each do |name, profile|
+      models = profile.values_at("model", "fallback_model")
+      raise ArgumentError, "claude #{name} fallback must differ from the primary" if models.uniq.one?
+      unless (models & other_models).empty?
+        raise ArgumentError, "claude #{name} must not reuse a model from conductor.yaml"
+      end
+    end
+
+    ids = data.fetch("agents").map { |agent| agent.fetch("id") }
+    tools = claude.fetch("agent_tools")
+    unless tools.keys.sort == ids.sort
+      raise ArgumentError, "claude agent_tools must cover exactly the registered agents"
+    end
+
+    entry = data.fetch("orchestration").fetch("default_entry_agent")
+    unless tools.fetch(entry) == "read_only"
+      raise ArgumentError, "#{entry} must use the read_only tool profile"
+    end
+  end
+
+  def route_table(data, profiles = data.fetch("model_policy").fetch("profiles"))
     groups = data.fetch("agents").group_by { |agent| agent.fetch("profile") }
     rows = ["| Profile | Roles | Primary | Manual fallback | Effort |", "| --- | --- | --- | --- | --- |"]
-    data.fetch("model_policy").fetch("profiles").each do |name, profile|
+    profiles.each do |name, profile|
       roles = groups.fetch(name, []).map { |agent| agent.fetch("id") }
       cells = [name, roles.join(", "), *profile.values_at("model", "fallback_model", "reasoning_effort")]
       rows << "| #{cells.join(' | ')} |"
@@ -111,13 +179,33 @@ module Conductor
   end
 end
 
+require_relative "task_routing"
+
 if __FILE__ == $PROGRAM_NAME
-  abort "Usage: ruby scripts/validate_conductor.rb [--routes]" unless ARGV.empty? || ARGV == ["--routes"]
+  unless [[], ["--routes"], ["--claude-routes"]].include?(ARGV)
+    abort "Usage: ruby scripts/validate_conductor.rb [--routes | --claude-routes]"
+  end
 
   begin
-    data = Conductor.load_config(Conductor::ROOT.join("conductor.yaml").read)
+    data = Conductor.load_config(Conductor.read(Conductor::ROOT.join("conductor.yaml")))
     Conductor.validate!(data)
-    puts(ARGV.empty? ? "OK: schema and repository references are valid" : Conductor.route_table(data))
+    routing = Conductor::ROOT.join(Conductor::TaskRouting::PATH)
+    task_policy = Conductor::TaskRouting.load(routing) if routing.exist? || routing.symlink?
+    claude = Conductor.load_claude
+    Conductor.validate_claude!(claude, data) if claude
+
+    case ARGV.first
+    when "--routes"
+      puts Conductor.route_table(data)
+    when "--claude-routes"
+      raise ArgumentError, "#{Conductor::CLAUDE_PATH} is missing" unless claude
+
+      puts Conductor.route_table(data, claude.fetch("profiles"))
+    else
+      puts "OK: schema and repository references are valid"
+      puts "OK: Claude provider mapping is valid" if claude
+      puts "OK: task routing policy is valid" if task_policy
+    end
   rescue ArgumentError, JSON::ParserError, SystemCallError, JSONSchemer::UnknownRef,
          JSONSchemer::InvalidRefPointer, JSONSchemer::InvalidRefResolution => e
     abort "ERROR: #{e.message}"
