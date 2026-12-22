@@ -1,8 +1,16 @@
 name: Validate
 
 on:
+  # PRs cover feature changes. Keep validation for main and published tags.
   push:
+    branches: [main]
+    tags: ['**']
   pull_request:
+
+# PR revisions share a group. Each push remains independent.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
